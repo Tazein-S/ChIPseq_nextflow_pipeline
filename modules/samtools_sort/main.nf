@@ -1,10 +1,23 @@
 #!/usr/bin/env nextflow
 
 process SAMTOOLS_SORT {
+    label 'process_single'
+    container 'ghcr.io/bf528/samtools:latest'
+    publishDir params.outdir, mode: 'copy'
 
+    input:
+    tuple val(sample), path(bam_file)
+    
+    output:
+    tuple val(sample), path("${sample}.sorted.bam")
+
+    script:
+    """
+    samtools sort -o ${sample}.sorted.bam ${bam_file}
+    """
 
     stub:
     """
-    touch ${sample_id}.stub.sorted.bam
+    touch ${sample}.sorted.bam
     """
 }
