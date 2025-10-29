@@ -19,12 +19,14 @@ workflow {
     | map{ row -> tuple(row.name, file(row.path)) }
     | set { read_ch }
 
-    Channel.fromPath(params.adapter_fa)
-    | set { adapters }
+    adapters_ch = Channel.value(params.adapter_fa)
 
     FASTQC(read_ch)
 
-    TRIM(read_ch,adapters)
+    TRIM(read_ch,adapters_ch)
+
+    ///trim_ch = TRIM.out.trimmed_reads
+    //.view()
 
     BOWTIE2_BUILD(params.genome)
     BOWTIE2_ALIGN(TRIM.out.trimmed_reads, BOWTIE2_BUILD.out.index, BOWTIE2_BUILD.out.name) 
@@ -43,11 +45,7 @@ workflow {
 
     MULTIQC(multiqc_ch)
 
-    BAMCOVERAGE(SAMTOOLS_IDX.out)
-
-
-
-   
+    BAMCOVERAGE(SAMTOOLS_IDX.out)   
 
 
 }
