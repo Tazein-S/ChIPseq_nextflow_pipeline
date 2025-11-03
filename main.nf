@@ -10,6 +10,13 @@ include { MULTIQC } from './modules/multiqc'
 include { BAMCOVERAGE } from './modules/deeptools_bamcoverage'
 include { MULTIBWSUMMARY } from './modules/deeptools_multibwsummary'
 include { PLOTCORRELATION } from './modules/deeptools_plotcorrelation'
+include { TAGDIR } from './modules/homer_maketagdir'
+include { FINDPEAKS } from './modules/homer_findpeaks'
+include { POS2BED } from './modules/homer_pos2bed'
+include { BEDTOOLS_INTERSECT } from './modules/bedtools_intersect'
+include { BEDTOOLS_REMOVE } from './modules/bedtools_remove'
+include { ANNOTATE } from './modules/homer_annotatepeaks'
+
 
 workflow {
 
@@ -57,6 +64,37 @@ workflow {
 
     ///corrtype is spearman, explain in notebook
     PLOTCORRELATION(MULTIBWSUMMARY.out, params.corrtype)
+
+    tagdir_ch = TAGDIR(BOWTIE2_ALIGN.out.bam)
+
+    ip_ch = tagdir_ch
+        .filter { it.name.startsWith('IP_') }
+        .map {tagdir_ch ->
+            def rep_id = tagdir_ch.name.split('_')[1]
+            tuple(rep_id, tagdir_ch)
+        }
+
+    input_ch = tagdir_ch
+    .filter { it.name.startsWith('INPUT_') }
+    .map {tagdir_ch ->
+        def rep_id = tagdir_ch.name.split('_')[1]
+        tuple(rep_id, tagdir_ch)
+    }
+
+    /// Making the paired_ch (combine IP and INPUT)
+    paired_ch = ip_ch.join(input_ch)
+
+    FINDPEAKS(paired_ch)
+
+    bed_ch = POS2BED(FINDPEAKS.out)
+    .collect()
+
+    ///In your created notebook, please provide a quick statement on how you chose to come up with a consensus set of peaks.
+    BEDTOOLS_INTERSECT(bed_ch)
+
+    BEDTOOLS_REMOVE(BEDTOOLS_INTERSECT.out,params.blacklist)
+
+    ANNOTATE(BEDTOOLS_REMOVE.out,params.genome,params.gtf)
 
 
 }
