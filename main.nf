@@ -8,7 +8,8 @@ include { SAMTOOLS_IDX } from './modules/samtools_idx'
 include { SAMTOOLS_FLAGSTAT } from './modules/samtools_flagstat'
 include { MULTIQC } from './modules/multiqc'
 include { BAMCOVERAGE } from './modules/deeptools_bamcoverage'
-
+include { MULTIBWSUMMARY } from './modules/deeptools_multibwsummary'
+include { PLOTCORRELATION } from './modules/deeptools_plotcorrelation'
 
 workflow {
 
@@ -46,6 +47,16 @@ workflow {
     MULTIQC(multiqc_ch)
 
     BAMCOVERAGE(SAMTOOLS_IDX.out)   
+
+    bigwig_ch = BAMCOVERAGE.out.bigwig
+    .map { tuple -> tuple[1] }          // extract the file from the tuple
+    .collect()
+    //.view()
+
+    MULTIBWSUMMARY(bigwig_ch)
+
+    ///corrtype is spearman, explain in notebook
+    PLOTCORRELATION(MULTIBWSUMMARY.out, params.corrtype)
 
 
 }
