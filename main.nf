@@ -16,13 +16,14 @@ include { POS2BED } from './modules/homer_pos2bed'
 include { BEDTOOLS_INTERSECT } from './modules/bedtools_intersect'
 include { BEDTOOLS_REMOVE } from './modules/bedtools_remove'
 include { ANNOTATE } from './modules/homer_annotatepeaks'
+include { COMPUTEMATRIX } from './modules/deeptools_computematrix'
+include { PLOTPROFILE } from './modules/deeptools_plotprofile'
+include { FIND_MOTIFS_GENOME } from './modules/homer_findmotifsgenome'
 
 
 workflow {
 
-    //Here we construct the initial channels we need
-    
-    Channel.fromPath(params.subsampled_samplesheet)
+    Channel.fromPath(params.samplesheet)
     | splitCsv( header: true )
     | map{ row -> tuple(row.name, file(row.path)) }
     | set { read_ch }
@@ -53,7 +54,7 @@ workflow {
 
     MULTIQC(multiqc_ch)
 
-    BAMCOVERAGE(SAMTOOLS_IDX.out)   
+    BAMCOVERAGE(SAMTOOLS_IDX.out) 
 
     bigwig_ch = BAMCOVERAGE.out.bigwig
     .map { tuple -> tuple[1] }          // extract the file from the tuple
@@ -95,6 +96,20 @@ workflow {
     BEDTOOLS_REMOVE(BEDTOOLS_INTERSECT.out,params.blacklist)
 
     ANNOTATE(BEDTOOLS_REMOVE.out,params.genome,params.gtf)
+
+    matrix_ch = BAMCOVERAGE.out.bigwig
+    .filter { sample_id, bigwig_file -> sample_id.startsWith('IP') }
+    .groupTuple() 
+    //.view()
+
+    COMPUTEMATRIX(matrix_ch,params.window,params.ucsc_genes)
+
+    compute_ch = COMPUTEMATRIX.out
+    //.view()
+
+    PLOTPROFILE(compute_ch)
+
+    FIND_MOTIFS_GENOME(BEDTOOLS_REMOVE.out.bed, params.genome)
 
 
 }

@@ -10,7 +10,7 @@ process BEDTOOLS_REMOVE {
     path(blacklist)
 
     output:
-    path('repr_peaks_filtered.bed')
+    path('repr_peaks_filtered.bed'), emit: bed
 
     script:
     """
